@@ -195,12 +195,12 @@ vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper win
 
 -- Highlight when yanking (copying) text
 --  Try it with `yap` in normal mode
---  See `:help vim.highlight.on_yank()`
+--  See `:help vim.hl.on_yank()`
 vim.api.nvim_create_autocmd('TextYankPost', {
   desc = 'Highlight when yanking (copying) text',
   group = vim.api.nvim_create_augroup('kickstart-highlight-yank', { clear = true }),
   callback = function()
-    vim.highlight.on_yank()
+    vim.hl.on_yank()
   end,
 })
 
@@ -228,12 +228,24 @@ vim.opt.rtp:prepend(lazypath)
 --
 -- NOTE: Here is where you install your plugins.
 require('lazy').setup({
+  {
+    'vhyrro/luarocks.nvim',
+    priority = 1000, -- Very high priority is required, luarocks.nvim should run as the first plugin in your config.
+    config = true,
+  },
   -- NOTE: Plugins can be added with a link (or for a github repo: 'owner/repo' link).
   'tpope/vim-sleuth', -- Detect tabstop and shiftwidth automatically
-  'HallerPatrick/py_lsp.nvim',
+  -- 'HallerPatrick/py_lsp.nvim',
   'rafamadriz/friendly-snippets',
   'ray-x/lsp_signature.nvim',
-  -- "garymjr/nvim-snippets",
+  'b0o/SchemaStore',
+  'garymjr/nvim-snippets',
+  's1n7ax/nvim-window-picker',
+  'ellisonleao/glow.nvim',
+  'kdheepak/lazygit.nvim',
+  'luckasRanarison/nvim-devdocs',
+  'nvim-treesitter/nvim-treesitter',
+  -- 'lazyvim.plugins.extras.coding.copitot',
 
   -- NOTE: Plugins can also be added by using a table,
   -- with the first argument being the link and the following
@@ -259,6 +271,86 @@ require('lazy').setup({
       },
     },
     {
+      'luckasRanarison/nvim-devdocs',
+      dependencies = {
+        'nvim-lua/plenary.nvim',
+        'nvim-telescope/telescope.nvim',
+        'nvim-treesitter/nvim-treesitter',
+      },
+      opts = {
+        dir_path = vim.fn.stdpath 'data' .. '/devdocs', -- installation directory
+        telescope = {}, -- passed to the telescope picker
+        filetypes = {
+          -- extends the filetype to docs mappings used by the `DevdocsOpenCurrent` command, the version doesn't have to be specified
+          -- scss = "sass",
+          -- javascript = { "node", "javascript" }
+        },
+        float_win = { -- passed to nvim_open_win(), see :h api-floatwin
+          relative = 'editor',
+          height = 40,
+          width = 125,
+          border = 'rounded',
+        },
+        wrap = true, -- text wrap, only applies to floating window
+        previewer_cmd = nil, -- for example: "glow"
+        cmd_args = {}, -- example using glow: { "-s", "dark", "-w", "80" }
+        cmd_ignore = {}, -- ignore cmd rendering for the listed docs
+        picker_cmd = false, -- use cmd previewer in picker preview
+        picker_cmd_args = {}, -- example using glow: { "-s", "dark", "-w", "50" }
+        mappings = { -- keymaps for the doc buffer
+          open_in_browser = '',
+        },
+        ensure_installed = {}, -- get automatically installed
+        after_open = function(bufnr) end, -- callback that runs after the Devdocs window is opened. Devdocs buffer ID will be passed in
+      },
+    },
+    {
+      'kdheepak/lazygit.nvim',
+      lazy = true,
+      cmd = {
+        'LazyGit',
+        'LazyGitConfig',
+        'LazyGitCurrentFile',
+        'LazyGitFilter',
+        'LazyGitFilterCurrentFile',
+      },
+      -- optional for floating window border decoration
+      dependencies = {
+        'nvim-lua/plenary.nvim',
+      },
+      -- setting the keybinding for LazyGit with 'keys' is recommended in
+      -- order to load the plugin when the command is run for the first time
+      keys = {
+        { '<leader>lg', '<cmd>LazyGit<cr>', desc = 'LazyGit' },
+      },
+    },
+    {
+      'neovim/nvim-lspconfig',
+      dependencies = { 'williamboman/mason.nvim', 'williamboman/mason-lspconfig.nvim' },
+      config = function()
+        require('mason').setup()
+        require('mason-lspconfig').setup {
+          ensure_installed = { 'pyright' },
+        }
+
+        local lspconfig = require 'lspconfig'
+        lspconfig.pyright.setup {
+          -- Add your pyright config here
+          settings = {
+            python = {
+              venvPath = '.',
+              pythonPath = './.venv/bin/python', -- Adjust as needed
+            },
+          },
+        }
+      end,
+    },
+    -- {
+    --   'HallerPatrick/py_lsp.nvim',
+    --   dependencies = { 'dharmx/toml.nvim' },
+    --   opts = {},
+    -- },
+    {
       'ray-x/lsp_signature.nvim',
       event = 'InsertEnter',
       opts = {
@@ -271,10 +363,29 @@ require('lazy').setup({
         require('lsp_signature').setup(opts)
       end,
     },
+    -- {
+    --   'vhyrro/luarocks.nvim',
+    --   priority = 1000, -- Very high priority is required, luarocks.nvim should run as the first plugin in your config.
+    --   config = true,
+    -- },
     {
-      'vhyrro/luarocks.nvim',
-      priority = 1000, -- Very high priority is required, luarocks.nvim should run as the first plugin in your config.
+      'b0o/SchemaStore.nvim',
+      lazy = true,
+      version = false, -- last release is way too old
+    },
+    {
+      's1n7ax/nvim-window-picker',
+      name = 'window-picker',
+      event = 'VeryLazy',
+      version = '2.*',
+      config = function()
+        require('window-picker').setup()
+      end,
+    },
+    {
+      'ellisonleao/glow.nvim',
       config = true,
+      cmd = 'Glow',
     },
   },
 
@@ -372,6 +483,10 @@ require('lazy').setup({
         cond = function()
           return vim.fn.executable 'make' == 1
         end,
+
+        config = function()
+          require('telescope').load_extension 'fzf'
+        end,
       },
       { 'nvim-telescope/telescope-ui-select.nvim' },
 
@@ -404,12 +519,31 @@ require('lazy').setup({
         -- You can put your default mappings / updates / etc. in here
         --  All the info you're looking for is in `:help telescope.setup()`
         --
-        -- defaults = {
-        --   mappings = {
-        --     i = { ['<c-enter>'] = 'to_fuzzy_refine' },
-        --   },
-        -- },
-        -- pickers = {}
+        defaults = {
+          -- mappings = {
+          --   i = { ['<c-enter>'] = 'to_fuzzy_refine' },
+          -- },
+          vimgrep_arguments = {
+            'rg',
+            '--color=never',
+            '--no-heading',
+            '--with-filename',
+            '--line-number',
+            '--column',
+            '--smart-case',
+            '--hidden', -- include hidden files
+            '--no-ignore', -- include files ignored by .gitignore
+          },
+        },
+        pickers = {
+          find_files = {
+            hidden = true, -- show hidden files
+            no_ignore = true, -- show files in .gitignore
+          },
+          live_grep = {
+            hidden = true, -- apply to live_grep as well
+          },
+        },
         extensions = {
           ['ui-select'] = {
             require('telescope.themes').get_dropdown(),
@@ -638,7 +772,7 @@ require('lazy').setup({
       --        For example, to see the options for `lua_ls`, you could go to: https://luals.github.io/wiki/settings/
       local servers = {
         -- clangd = {},
-        -- gopls = {},
+        gopls = {},
         pyright = {},
         -- rust_analyzer = {},
         -- ... etc. See `:help lspconfig-all` for a list of all the pre-configured LSPs
@@ -647,7 +781,7 @@ require('lazy').setup({
         --    https://github.com/pmizio/typescript-tools.nvim
         --
         -- But for many setups, the LSP (`ts_ls`) will work just fine
-        -- ts_ls = {},
+        ts_ls = {},
         --
 
         lua_ls = {
@@ -690,7 +824,8 @@ require('lazy').setup({
             -- by the server configuration above. Useful when disabling
             -- certain features of an LSP (for example, turning off formatting for ts_ls)
             server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
-            require('lspconfig')[server_name].setup(server)
+            -- require('lspconfig')[server_name].setup(server)
+            vim.lsp.config('lspconfig', {})
           end,
         },
       }
@@ -812,8 +947,8 @@ require('lazy').setup({
           -- If you prefer more traditional completion keymaps,
           -- you can uncomment the following lines
           --['<CR>'] = cmp.mapping.confirm { select = true },
-          --['<Tab>'] = cmp.mapping.select_next_item(),
-          --['<S-Tab>'] = cmp.mapping.select_prev_item(),
+          ['<Tab>'] = cmp.mapping.select_next_item(),
+          ['<S-Tab>'] = cmp.mapping.select_prev_item(),
 
           -- Manually trigger a completion from nvim-cmp.
           --  Generally you don't need this, because nvim-cmp will display
@@ -914,31 +1049,91 @@ require('lazy').setup({
       --  Check out: https://github.com/echasnovski/mini.nvim
     end,
   },
-  { -- Highlight, edit, and navigate code
-    'nvim-treesitter/nvim-treesitter',
-    build = ':TSUpdate',
-    main = 'nvim-treesitter.configs', -- Sets main module to use for opts
-    -- [[ Configure Treesitter ]] See `:help nvim-treesitter`
-    opts = {
-      ensure_installed = { 'bash', 'c', 'python', 'diff', 'html', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'vim', 'vimdoc' },
-      -- Autoinstall languages that are not installed
-      auto_install = true,
-      highlight = {
-        enable = true,
-        -- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
-        --  If you are experiencing weird indenting issues, add the language to
-        --  the list of additional_vim_regex_highlighting and disabled languages for indent.
-        additional_vim_regex_highlighting = { 'ruby' },
-      },
-      indent = { enable = true, disable = { 'ruby' } },
-    },
-    -- There are additional nvim-treesitter modules that you can use to interact
-    -- with nvim-treesitter. You should go explore a few and see what interests you:
-    --
-    --    - Incremental selection: Included, see `:help nvim-treesitter-incremental-selection-mod`
-    --    - Show your current context: https://github.com/nvim-treesitter/nvim-treesitter-context
-    --    - Treesitter + textobjects: https://github.com/nvim-treesitter/nvim-treesitter-textobjects
-  },
+  -- {
+  --   'nvim-treesitter/nvim-treesitter',
+  --   build = ':TSUpdate',
+  --   config = function()
+  --     -- Now configure Treesitter
+  --     require('nvim-treesitter.configs').setup {
+  --       ensure_installed = {
+  --         'bash',
+  --         'c',
+  --         'python',
+  --         -- 'r',
+  --         'diff',
+  --         'html',
+  --         'lua',
+  --         'luadoc',
+  --         'markdown',
+  --         'markdown_inline',
+  --         'query',
+  --         'vim',
+  --         'vimdoc',
+  --         'yaml',
+  --         'javascript',
+  --         'typescript',
+  --       },
+  --       auto_install = true,
+  --       highlight = {
+  --         enable = true,
+  --         additional_vim_regex_highlighting = { 'ruby' },
+  --       },
+  --       indent = { enable = true, disable = { 'ruby' } },
+  --     }
+  --   end,
+  -- },
+  -- { -- Highlight, edit, and navigate code
+  --   'nvim-treesitter/nvim-treesitter',
+  --   build = ':TSUpdate',
+  --   main = 'nvim-treesitter.configs', -- Sets main module to use for opts
+  --   -- [[ Configure Treesitter ]] See `:help nvim-treesitter`
+  --   opts = {
+  --     ensure_installed = {
+  --       'bash',
+  --       'c',
+  --       'python',
+  --       'r',
+  --       'diff',
+  --       'html',
+  --       'lua',
+  --       'luadoc',
+  --       'markdown',
+  --       'markdown_inline',
+  --       'query',
+  --       'vim',
+  --       'vimdoc',
+  --       'yaml',
+  --       'javascript',
+  --       'typescript',
+  --     },
+  --     -- Autoinstall languages that are not installed
+  --     auto_install = true,
+  --     highlight = {
+  --       enable = true,
+  --       -- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
+  --       --  If you are experiencing weird indenting issues, add the language to
+  --       --  the list of additional_vim_regex_highlighting and disabled languages for indent.
+  --       additional_vim_regex_highlighting = { 'ruby' },
+  --     },
+  --     indent = { enable = true, disable = { 'ruby' } },
+  --   },
+  --   vim.filetype.add {
+  --     extension = {
+  --       gotmpl = 'gotmpl',
+  --     },
+  --     pattern = {
+  --       ['.*/templates/.*%.tpl'] = 'helm',
+  --       ['.*/templates/.*%.ya?ml'] = 'helm',
+  --       ['helmfile.*%.ya?ml'] = 'helm',
+  --     },
+  --   },
+  --   -- There are additional nvim-treesitter modules that you can use to interact
+  --   -- with nvim-treesitter. You should go explore a few and see what interests you:
+  --   --
+  --   --    - Incremental selection: Included, see `:help nvim-treesitter-incremental-selection-mod`
+  --   --    - Show your current context: https://github.com/nvim-treesitter/nvim-treesitter-context
+  --   --    - Treesitter + textobjects: https://github.com/nvim-treesitter/nvim-treesitter-textobjects
+  -- },
 
   -- The following comments only work if you have downloaded the kickstart repo, not just copy pasted the
   -- init.lua. If you want these files, they are in the repository, so you can just download them and
